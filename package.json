@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "pnpm --filter quickvcs-server dev",
+    "dev:client": "pnpm --filter quickvcs-client dev"
+  }
+}
