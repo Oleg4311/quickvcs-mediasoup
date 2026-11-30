@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { mediasoupClientManager } from './mediasoupClient';
 
-type Remote = { id: string; stream: MediaStream };
+type Remote = { id: string; stream: MediaStream; kind: string };
+
+// по умолчанию сигналинг на том же хосте, откуда открыта страница
+const SIGNALLING_URL =
+  import.meta.env.VITE_SIGNALLING_URL || `ws://${window.location.hostname}:3001`;
 
 export default function App() {
   const localRef  = useRef<HTMLVideoElement>(null);
-  const audioRef  = useRef<HTMLAudioElement>(null);
 
   const [remotes, setRemotes] = useState<Remote[]>([]);
   const [running, setRunning] = useState(false);
@@ -16,14 +19,10 @@ export default function App() {
   const start = () => {
     if (running) return;
 
-    mgrRef.current = mediasoupClientManager('localhost', {
+    mgrRef.current = mediasoupClientManager(SIGNALLING_URL, {
       onLocalStream : s => { if (localRef.current)  localRef.current.srcObject  = s; },
       onRemoteStream: (id, s, kind) => {
-        if (kind === 'video') {
-          setRemotes(r => (r.find(x => x.id === id) ? r : [...r, { id, stream: s }]));
-        } else if (kind === 'audio') {
-          if (audioRef.current) audioRef.current.srcObject = s;
-        }
+        setRemotes(r => (r.find(x => x.id === id) ? r : [...r, { id, stream: s, kind }]));
       },
       onRemoveStream: id => setRemotes(r => r.filter(x => x.id !== id))
     });
@@ -35,7 +34,6 @@ export default function App() {
   const stop = () => {
     mgrRef.current?.close();
     if (localRef.current) localRef.current.srcObject = null;
-    if (audioRef.current) audioRef.current.srcObject = null;
     setRemotes([]);
     setRunning(false);
   };
@@ -73,8 +71,14 @@ export default function App() {
         style={{ background: '#000' }}
       />
 
-      {/* скрытый <audio> для всех remote-audio-tracks */}
-      <audio ref={audioRef} autoPlay />
+      {/* отдельный скрытый <audio> на каждый удалённый звуковой поток */}
+      {remotes.filter(r => r.kind === 'audio').map(({ id, stream }) => (
+        <audio
+          key={id}
+          autoPlay
+          ref={el => { if (el && el.srcObject !== stream) el.srcObject = stream; }}
+        />
+      ))}
 
       {/* сетка remote-видео */}
       <div
@@ -86,7 +90,7 @@ export default function App() {
           marginTop: 16
         }}
       >
-        {remotes.map(({ id, stream }) => (
+        {remotes.filter(r => r.kind === 'video').map(({ id, stream }) => (
           <video
             key={id}
             autoPlay

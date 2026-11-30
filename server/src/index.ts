@@ -11,10 +11,15 @@ process.on('uncaughtException',  (err) => console.error('[UNCAUGHT]',  err));
 const app = express();
 const httpServer = createServer(app);
 const wss = new WebSocketServer({ server: httpServer });
-
-setupMediasoup(wss)
-  .then(() => console.log('Mediasoup SFU ready'))
-  .catch((e) => console.error('Mediasoup init failed', e));
-
 const PORT = process.env.LISTEN_PORT || 3001;
-httpServer.listen(PORT, () => console.log(`Signalling server on :${PORT}`));
+
+// порт открывается только после запуска worker, иначе ранние сообщения теряются
+setupMediasoup(wss)
+  .then(() => {
+    console.log('Mediasoup SFU ready');
+    httpServer.listen(PORT, () => console.log(`Signalling server on :${PORT}`));
+  })
+  .catch((e) => {
+    console.error('Mediasoup init failed', e);
+    process.exit(1);
+  });
