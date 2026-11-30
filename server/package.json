@@ -5,12 +5,14 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "build": "tsc",
-    "start": "node build/index.js"
+    "start": "node build/server/src/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/signalling.test.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.0",
     "express": "^4.19.0",
-    "mediasoup": "^3.14.20",
+    "mediasoup": "3.16.4",
     "uuid": "^9.0.0",
     "ws": "^8.17.0"
   },

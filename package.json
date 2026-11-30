@@ -6,6 +6,9 @@
   ],
   "scripts": {
     "dev:server": "pnpm --filter quickvcs-server dev",
-    "dev:client": "pnpm --filter quickvcs-client dev"
-  }
+    "dev:client": "pnpm --filter quickvcs-client dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test"
+  },
+  "packageManager": "pnpm@10.12.1"
 }
