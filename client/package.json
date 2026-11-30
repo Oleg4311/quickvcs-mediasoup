@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "mediasoup-client": "^3.12.2",
+    "mediasoup-client": "3.12.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },

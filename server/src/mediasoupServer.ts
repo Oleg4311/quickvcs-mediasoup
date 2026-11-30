@@ -1,7 +1,7 @@
 import { createWorker, types as mTypes } from 'mediasoup';
 import { WebSocketServer, WebSocket } from 'ws';
 import { v4 as uuidv4 } from 'uuid';
-import { WsEnvelope } from '../../shared/types.js';
+import type { WsEnvelope } from '../../shared/types.js';
 
 const WS_OPEN = WebSocket.OPEN;
 
@@ -16,7 +16,11 @@ interface Client {
 
 export async function setupMediasoup(wss: WebSocketServer) {
   /* ---------- worker + router ---------- */
-  const worker = await createWorker();
+  const worker = await createWorker({
+    rtcMinPort: Number(process.env.RTC_MIN_PORT || 40000),
+    rtcMaxPort: Number(process.env.RTC_MAX_PORT || 40100)
+  });
+  const announcedIp = process.env.ANNOUNCED_IP || '127.0.0.1';
   const mediaCodecs: mTypes.RtpCodecCapability[] = [
     { kind: 'audio', mimeType: 'audio/opus', clockRate: 48_000, channels: 2 },
     { kind: 'video', mimeType: 'video/VP8',  clockRate: 90_000 }
@@ -66,7 +70,7 @@ export async function setupMediasoup(wss: WebSocketServer) {
   /* ---------- transport ---------- */
   async function createTransport(c: Client, dir: 'send' | 'recv') {
     const transport = await router.createWebRtcTransport({
-      listenIps: [{ ip: '0.0.0.0', announcedIp: '127.0.0.1' }], // announcedIp для localhost
+      listenIps: [{ ip: '0.0.0.0', announcedIp }], // адрес, по которому клиенты достигают сервера
       enableUdp: true,
       enableTcp: true,
       preferUdp: true
@@ -103,7 +107,7 @@ export async function setupMediasoup(wss: WebSocketServer) {
 
       case 'connectTransport': {
         const t = data.direction === 'send' ? c.sendTransport : c.recvTransport;
-        await t?.connect(data.dtlsParameters as any);
+        await t?.connect({ dtlsParameters: data.dtlsParameters });
         send(c.ws, { action: 'transportConnected', data: { direction: data.direction } });
         break;
       }
@@ -119,6 +123,16 @@ export async function setupMediasoup(wss: WebSocketServer) {
         send(c.ws,           { action: 'produced',    data: { producerId: producer.id } });
         break;
       }
+
+      case 'getProducers':
+        // вновь подключившийся участник получает уже идущие потоки
+        for (const other of clients.values()) {
+          if (other === c) continue;
+          for (const p of other.producers) {
+            send(c.ws, { action: 'newProducer', data: { producerId: p.id } });
+          }
+        }
+        break;
 
       case 'consume': {
         const producer = [...clients.values()]
@@ -160,9 +174,14 @@ export async function setupMediasoup(wss: WebSocketServer) {
   /* ---------- cleanup ---------- */
   function cleanup(c: Client) {
     clients.delete(c.id);
-    c.producers.forEach(p => p.close());
+    c.producers.forEach(p => {
+      broadcastExcept(c.id, { action: 'producerClosed', data: { producerId: p.id } });
+      p.close();
+    });
     c.consumers.forEach(co => co.close());
     c.sendTransport?.close();
     c.recvTransport?.close();
   }
+
+  return worker;
 }
