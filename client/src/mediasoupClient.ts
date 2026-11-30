@@ -1,6 +1,5 @@
 import * as mediasoupClient from 'mediasoup-client';
-import type { TransportOptions } from 'mediasoup-client/lib/types';
-import { WsEnvelope } from '../../shared/types';
+import type { WsEnvelope } from '../../shared/types';
 
 type RemoteCb = (
   producerId: string,
@@ -14,11 +13,15 @@ type ManagerCb = {
   onRemoveStream?: (producerId: string) => void;
 };
 
+type TransportOptions = mediasoupClient.types.TransportOptions;
+
 /**
  * Управляет WebSocket-сигналингом и mediasoup-клиентом.
  */
-export function mediasoupClientManager(host: string, cb: ManagerCb) {
-  const ws = new WebSocket(`ws://${host}:3001`);
+export function mediasoupClientManager(url: string, cb: ManagerCb) {
+  const ws = new WebSocket(url);
+  // колбэки produce ждут id, который сервер присылает сообщением produced
+  const pendingProduce: ((result: { id: string }) => void)[] = [];
 
   let device       : mediasoupClient.types.Device;
   let sendTransport: mediasoupClient.types.Transport;
@@ -51,6 +54,8 @@ export function mediasoupClientManager(host: string, cb: ManagerCb) {
         break;
 
       case 'newProducer':
+        // до создания приёмного транспорта поток придёт в ответ на getProducers
+        if (!recvTransport) break;
         send('consume', {
           producerId: data.producerId,
           rtpCapabilities: device.rtpCapabilities
@@ -61,7 +66,11 @@ export function mediasoupClientManager(host: string, cb: ManagerCb) {
         await handleConsumed(data);
         break;
 
-      case 'producerClosed':   // если сервер пришлёт
+      case 'produced':
+        pendingProduce.shift()?.({ id: data.producerId });
+        break;
+
+      case 'producerClosed':
         cb.onRemoveStream?.(data.producerId);
         break;
     }
@@ -85,13 +94,14 @@ export function mediasoupClientManager(host: string, cb: ManagerCb) {
 
     if (direction === 'send') {
       transport.on('produce', ({ kind, rtpParameters }, ok) => {
+        pendingProduce.push(ok);
         send('produce', { kind, rtpParameters });
-        ok({ id: '' });                    // id вернётся отдельно
       });
       sendTransport = transport;
-      await produceLocal();                // запускаем сразу
+      produceLocal().catch(e => console.error('Не удалось отправить камеру/микрофон', e));
     } else {
       recvTransport = transport;
+      send('getProducers');
     }
   }
 
