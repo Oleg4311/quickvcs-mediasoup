@@ -1,6 +1,6 @@
 import { createWorker, types as mTypes } from 'mediasoup';
 import { WebSocketServer, WebSocket } from 'ws';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import type { WsEnvelope } from '../../shared/types.js';
 
 const WS_OPEN = WebSocket.OPEN;
@@ -32,7 +32,7 @@ export async function setupMediasoup(wss: WebSocketServer) {
 
   /* ---------- WS connection ---------- */
   wss.on('connection', (wsConn: WebSocket) => {
-    const id = uuidv4();
+    const id = randomUUID();
     const client: Client = { id, ws: wsConn, producers: [], consumers: [] };
     clients.set(id, client);
 
