@@ -10,7 +10,7 @@
 
 ## Стек
 
-- Сервер: Node.js, TypeScript, mediasoup 3.16, WebSocket (`ws`).
+- Сервер: Node.js, TypeScript, mediasoup 3.33, WebSocket (`ws`).
 - Клиент: React 18, TypeScript, Vite, mediasoup-client 3.12.
 - Кодеки: Opus, VP8.
 
