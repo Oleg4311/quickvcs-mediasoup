@@ -21,7 +21,7 @@ export async function setupMediasoup(wss: WebSocketServer) {
     rtcMaxPort: Number(process.env.RTC_MAX_PORT || 40100)
   });
   const announcedIp = process.env.ANNOUNCED_IP || '127.0.0.1';
-  const mediaCodecs: mTypes.RtpCodecCapability[] = [
+  const mediaCodecs: mTypes.RouterRtpCodecCapability[] = [
     { kind: 'audio', mimeType: 'audio/opus', clockRate: 48_000, channels: 2 },
     { kind: 'video', mimeType: 'video/VP8',  clockRate: 90_000 }
   ];
